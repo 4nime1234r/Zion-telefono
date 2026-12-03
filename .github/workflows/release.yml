@@ -1,0 +1,198 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Reintentar el build/subida del APK aunque el tag ya exista'
+        type: boolean
+        default: false
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      created: ${{ steps.tag.outputs.created }}
+      sourceSha: ${{ steps.source-sha.outputs.sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Checkout del código fuente privado
+        uses: actions/checkout@v4
+        with:
+          repository: 4nime1234r/Codigo-Zion
+          token: ${{ secrets.ZION_CODIGO_PAT_TELEFONO }}
+          path: source
+
+      - name: Registrar el commit del código fuente usado
+        id: source-sha
+        shell: bash
+        working-directory: source
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Crear y pushear el tag de versión
+        id: tag
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./source/telefono/package.json').version")
+          TAG="mobile-v${VERSION}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            if [ "${{ github.event.inputs.force }}" = "true" ]; then
+              echo "El tag $TAG ya existe en el remoto, pero se fuerza el reintento del build (force=true)."
+              echo "created=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "El tag $TAG ya existe en el remoto, no hace falta crearlo ni recompilar."
+              echo "created=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            git tag "$TAG"
+            git push origin "$TAG"
+            echo "created=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Crear el borrador de release
+        if: steps.tag.outputs.created == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.tag.outputs.tag }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Ya existe una release para $TAG."
+          else
+            gh release create "$TAG" --draft --title "$TAG" --notes ""
+          fi
+
+  build:
+    needs: tag
+    if: needs.tag.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout del código fuente privado
+        uses: actions/checkout@v4
+        with:
+          repository: 4nime1234r/Codigo-Zion
+          token: ${{ secrets.ZION_CODIGO_PAT_TELEFONO }}
+          ref: ${{ needs.tag.outputs.sourceSha }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: telefono/package-lock.json
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Cachear node_modules
+        uses: actions/cache@v4
+        with:
+          path: telefono/node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('telefono/package-lock.json') }}
+          restore-keys: |
+            node-modules-${{ runner.os }}-
+
+      - name: Cachear dependencias de Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('telefono/package-lock.json') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Cachear NDK/CMake de Android
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.ANDROID_SDK_ROOT }}/ndk
+            ${{ env.ANDROID_SDK_ROOT }}/cmake
+          key: android-ndk-${{ runner.os }}-${{ hashFiles('telefono/package-lock.json') }}
+          restore-keys: |
+            android-ndk-${{ runner.os }}-
+
+      - name: Instalar dependencias
+        working-directory: telefono
+        run: npm ci
+
+      - name: Sincronizar versión de app.json con package.json
+        working-directory: telefono
+        run: |
+          node -e "
+            const fs = require('fs');
+            const pkgVersion = require('./package.json').version;
+            const appJson = JSON.parse(fs.readFileSync('./app.json', 'utf8'));
+            appJson.expo.version = pkgVersion;
+            fs.writeFileSync('./app.json', JSON.stringify(appJson, null, 2) + '\n');
+          "
+
+      - name: Generar proyecto nativo Android
+        working-directory: telefono
+        run: npx expo prebuild -p android --no-install
+
+      - name: Configurar memoria de Gradle/Kotlin
+        run: |
+          mkdir -p ~/.gradle
+          cat >> ~/.gradle/gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m
+          org.gradle.daemon=false
+          org.gradle.caching=true
+          org.gradle.parallel=true
+          kotlin.daemon.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=768m
+          EOF
+
+      - name: Compilar APK release
+        working-directory: telefono/android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+
+      - name: Subir APK a la release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ needs.tag.outputs.tag }}"
+          APK="Zion-${TAG}.apk"
+          mv telefono/android/app/build/outputs/apk/release/app-release.apk "$APK"
+          gh release upload "$TAG" "$APK" --clobber --repo "${{ github.repository }}"
+
+      - name: Publicar la release (sacarla de estado borrador)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ needs.tag.outputs.tag }}"
+          gh release edit "$TAG" --draft=false --repo "${{ github.repository }}"
+
+      - name: Verificar que la release publicada tenga el APK
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ needs.tag.outputs.tag }}"
+          ASSETS=$(gh release view "$TAG" --repo "${{ github.repository }}" --json assets -q '[.assets[].name] | join(", ")')
+          echo "Assets publicados en $TAG: $ASSETS"
+          if ! echo "$ASSETS" | grep -q "\.apk"; then
+            echo "::error::La release $TAG no tiene el .apk adjunto. Publicación incompleta, revisar manualmente en GitHub Releases."
+            exit 1
+          fi
