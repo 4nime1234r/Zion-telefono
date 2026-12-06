@@ -1,0 +1,39 @@
+name: Promover
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag de la versión de prueba que se publica para todos (por ejemplo mobile-v2.14.0)
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  promover:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publicar la versión para todos
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          if ! echo "$TAG" | grep -Eq '^(v|mobile-v)[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::El tag $TAG no tiene un formato válido."
+            exit 1
+          fi
+          ESTADO=$(gh release view "$TAG" --repo "$REPO" --json isPrerelease,isDraft -q '.isPrerelease and (.isDraft | not)')
+          if [ "$ESTADO" != "true" ]; then
+            echo "::error::$TAG no existe o no es una versión de prueba publicada."
+            exit 1
+          fi
+          ASSETS=$(gh release view "$TAG" --repo "$REPO" --json assets -q '[.assets[].name] | join(", ")')
+          echo "Assets de $TAG: $ASSETS"
+          if ! echo "$ASSETS" | grep -q "\.apk"; then
+            echo "::error::$TAG no tiene el APK adjunto, no se publica para todos."
+            exit 1
+          fi
+          gh release edit "$TAG" --repo "$REPO" --prerelease=false --latest
+          echo "$TAG ya es la versión estable para todos."
