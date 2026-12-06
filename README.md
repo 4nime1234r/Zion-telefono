@@ -54,16 +54,17 @@ Zion es la app móvil para comunidades y chat en tiempo real: servidores, canale
 
 ### Seguridad
 - Verificación en dos pasos (TOTP), con códigos de recuperación y opción si perdiste el autenticador.
-- Ajuste de quién puede enviarte mensajes privados.
+- Suspender o eliminar tu propia cuenta desde Ajustes, en la zona de peligro.
 - Comentarios y reportes de errores privados: solo los ve el equipo de Zion.
 
 ### Apariencia, accesibilidad y atajos
 - Temas y fondos; las preferencias se sincronizan con tu cuenta.
 - Opciones para lector de pantalla y vista.
+- Idioma de la app, con traducciones que propone la comunidad y revisa el equipo de Zion.
 - Atajos en la barra de abajo.
 
 ### Beta / Desarrollo
-- Se activa en Configuración de la app: Temas y Solicitudes de mensajes.
+- Se activa en Configuración de la app: Temas.
 
 ### Equipo de Zion
 - Panel de staff con roles y permisos editables, historial que se puede corregir según el rol y comentarios de los usuarios.
@@ -74,7 +75,6 @@ Zion es la app móvil para comunidades y chat en tiempo real: servidores, canale
 ### Todavía no disponible en la app móvil
 - Cámara y compartir pantalla en los canales de voz.
 - Detectar a qué juego estás jugando (solo la app de escritorio).
-- Otros idiomas además del español.
 
 ## Cómo funciona
 
