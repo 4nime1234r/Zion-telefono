@@ -71,7 +71,8 @@ Zion es la app móvil para comunidades y chat en tiempo real: servidores, canale
 - Panel de staff con roles y permisos editables, historial que se puede corregir según el rol y comentarios de los usuarios.
 
 ### Actualizaciones
-- Actualización automática en segundo plano (OTA), con aviso dentro de Zion cuando hay una versión nueva lista para instalar.
+- Aviso dentro de Zion cuando hay una versión nueva; nada se instala sin que lo aceptes.
+- Vuelta a una versión estable anterior desde el Perfil, si una actualización te da problemas.
 
 ### Todavía no disponible en la app móvil
 - Cámara y compartir pantalla en los canales de voz.
