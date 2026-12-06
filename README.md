@@ -25,6 +25,7 @@ Zion es la app móvil para comunidades y chat en tiempo real: servidores, canale
 ### Mensajería
 - Formato enriquecido, fragmentos de código, respuestas, reenvío de mensajes, mensajes fijados y búsqueda.
 - Reacciones, menciones y autocompletado de emojis.
+- Separadores por día en el chat: Hoy, Ayer o la fecha completa.
 - Adjuntos de imagen y video, con visor de imágenes con zoom.
 - Emojis y stickers propios por servidor (Expresiones).
 - Crear un hilo a partir de un mensaje.
@@ -42,7 +43,7 @@ Zion es la app móvil para comunidades y chat en tiempo real: servidores, canale
 
 ### Mensajes directos y social
 - Conversaciones directas y panel de amigos, con solicitudes de amistad.
-- Notificaciones dentro de la app.
+- Notificaciones dentro de la app, con acciones para aceptar solicitudes de amistad y unirte a servidores desde una invitación.
 - Perfiles personalizables: avatar, banner, biografía, color, color del texto y estado.
 - Actividad de juego: ves a qué están jugando tus amigos y hace cuánto.
 - Estados de presencia (en línea, ausente, ocupado, desconectado).
