@@ -173,7 +173,21 @@ jobs:
 
       - name: Compilar APK release
         working-directory: telefono/android
-        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+        env:
+          SUPABASE_URL_SECRETO: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          SUPABASE_CLAVE_SECRETO: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+        run: |
+          URL="$(printf '%s' "$SUPABASE_URL_SECRETO" | tr -d '[:space:]')"
+          CLAVE="$(printf '%s' "$SUPABASE_CLAVE_SECRETO" | tr -d '[:space:]')"
+          case "$URL" in
+            https://*.supabase.co) export EXPO_PUBLIC_SUPABASE_URL="$URL" ;;
+            *) echo "El secreto EXPO_PUBLIC_SUPABASE_URL falta o no es valido, se usa el .env del codigo." ;;
+          esac
+          case "$CLAVE" in
+            eyJ*) export EXPO_PUBLIC_SUPABASE_ANON_KEY="$CLAVE" ;;
+            *) echo "El secreto EXPO_PUBLIC_SUPABASE_ANON_KEY falta o no es valido, se usa el .env del codigo." ;;
+          esac
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
 
       - name: Subir APK a la release
         shell: bash
